@@ -165,9 +165,9 @@ Key shape:
 - **Pipeline stages (local):** fetch (per source, isolated failures) → dedupe via `POST /api/sync/check` (only new items spend Claude time) → classify (closed taxonomy, relevance tiers; `excluded` never uploaded) → summarize (fixed template, JSON-validated, numeral post-check) → upload (idempotent upsert as `pending`). Model + prompt version logged per item.
 - **Publish mode (WI-212):** Auto by default — a summary that passes the automated safety checks (numeral post-check, banned-phrase scan, reading level) publishes itself; anything flagged waits in the admin queue (Identity + 2FA), where a person can approve/edit/reject. Review mode makes the human gate mandatory again. Auto-published items disclose on the page that no person reviewed them.
 - **Security:** the PC holds only a revocable API key, never DB credentials; HTTPS + rate-limited sync endpoints.
-- Progressive enhancement: htmx (~14KB) is the whole JS budget; every interaction has a no-JS fallback; tested on cheap Android + throttled 3G.
+- Progressive enhancement: htmx (~14KB) is the whole *functional* JS budget; every interaction has a no-JS fallback; tested on cheap Android + throttled 3G. (WI-584 added the deferred App Insights SDK, ~76KB gz, for measurement only — nothing on the page depends on it.)
 - Digest drafted by a weekly local run from approved items → reviewed → sent via hosted ESP (Buttondown/Kit).
-- Ops: local-first dev (Docker Postgres 5433) with **$0 hosting until launch (M4)**; GitHub Actions build+tests from commit one; App Insights + uptime ping; privacy-first analytics (**no Google Analytics** — a stated trust feature); custom error pages that still show the helpline.
+- Ops: local-first dev (Docker Postgres 5433) with **$0 hosting until launch (M4)**; GitHub Actions build+tests from commit one; App Insights + uptime ping; analytics via App Insights since WI-584 (traffic + unique visitors, disclosed on `/privacy`; **no Google Analytics** — a stated trust feature); custom error pages that still show the helpline.
 - Cost: **$0 pre-launch → ~$26–32/mo** (App Service + Postgres + domain; Claude usage $0 via subscription; ESP free tier to start).
 
 ---

@@ -29,7 +29,7 @@ public class ShellPagesTests : IClassFixture<WebApplicationFactory<Program>>
     [InlineData("/how-we-write", "The short version")]
     [InlineData("/start", "Get emergency help right away")]
     [InlineData("/digest", "What it is")]
-    [InlineData("/privacy", "We do not track you")]
+    [InlineData("/privacy", "It does not know your name.")]
     [InlineData("/terms", "This site is for learning, not for care")]
     public async Task ShellPageRendersWithTheSiteChrome(string url, string marker)
     {

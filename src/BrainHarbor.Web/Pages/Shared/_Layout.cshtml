@@ -1,4 +1,5 @@
 @using BrainHarbor.Web.Middleware
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var isLargeText = TextSize.IsLarge(Context);
     // Plain-link toggle (no-JS fallback): middleware turns the querystring
@@ -190,6 +191,16 @@
     </footer>
 
     <script src="~/js/htmx.min.js" asp-append-version="true"></script>
+    @{
+        // WI-584. Only when production configures it, and never on admin/dev
+        // pages. Deferred so it never holds up a page a reader is waiting on.
+        var telemetryConnection = BrainHarbor.Web.Telemetry.TelemetrySetup.ConnectionString(Configuration);
+    }
+    @if (telemetryConnection is not null && BrainHarbor.Web.Telemetry.TelemetrySetup.TracksInBrowser(Context.Request.Path))
+    {
+        <script src="~/js/vendor/ai.3.4.6.gbl.min.js" defer></script>
+        <script src="~/js/telemetry.js" asp-append-version="true" defer data-connection-string="@telemetryConnection"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

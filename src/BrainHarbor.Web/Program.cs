@@ -6,6 +6,7 @@ using BrainHarbor.Web.Identity;
 using BrainHarbor.Web.Middleware;
 using BrainHarbor.Web.Seo;
 using BrainHarbor.Web.Services;
+using BrainHarbor.Web.Telemetry;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,11 @@ const string AdminPolicy = "AdminOnly";
 var builder = WebApplication.CreateBuilder(args);
 
 DapperTypeHandlers.Register();
+
+// Application Insights (WI-584) — off unless APPLICATIONINSIGHTS_CONNECTION_STRING
+// is set, which only production does. See TelemetrySetup for what it keeps
+// out (query strings, Live Metrics) so /privacy stays true.
+builder.AddBrainHarborTelemetry();
 
 // Add services to the container. Admin pages require an authenticated admin
 // by convention — every page under /Admin except the login flow, which opts
