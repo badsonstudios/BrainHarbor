@@ -88,6 +88,13 @@ public sealed class KestrelWebApplicationFactory : WebApplicationFactory<Program
         }
     }
 
+    /// <summary>
+    /// WI-584. Extra configuration for both hosts — e.g. a fake Application
+    /// Insights connection string, so a browser test can see what the client
+    /// script would send.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Key the Pipeline's client uses in WI-203 integration tests.</summary>
     public const string SyncApiKey = "kestrel-test-sync-key-0123456789";
 
@@ -95,6 +102,10 @@ public sealed class KestrelWebApplicationFactory : WebApplicationFactory<Program
     {
         builder.UseSetting("ConnectionStrings:BrainHarbor", ConnectionString);
         builder.UseSetting("SYNC_API_KEY", SyncApiKey);
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
 
         if (TestServerStartDelay > TimeSpan.Zero || KestrelStartDelay > TimeSpan.Zero
             || KestrelStartFailure is not null)
