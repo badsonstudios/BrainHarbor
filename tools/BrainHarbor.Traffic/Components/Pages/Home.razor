@@ -1,0 +1,266 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using BrainHarbor.Traffic.Classification
+@using BrainHarbor.Traffic.Components.Charts
+@using BrainHarbor.Traffic.Data
+@inject TrafficService Traffic
+@inject Microsoft.Extensions.Options.IOptions<TrafficOptions> Options
+
+<PageTitle>BrainHarbor traffic</PageTitle>
+
+<div class="viz-root">
+    <header class="toolbar">
+        <h1>BrainHarbor traffic</h1>
+        <div class="toolbar__group" role="group" aria-label="Time range">
+            @foreach (var d in new[] { 7, 30, 90 })
+            {
+                <button class="seg @(Days == d ? "seg--on" : "")" aria-pressed="@(Days == d)" @onclick="() => Days = d">Last @d days</button>
+            }
+        </div>
+        <label class="toggle">
+            <input type="checkbox" @bind="PagesOnly" /> Pages only (hide CSS, images, feeds)
+        </label>
+        <label class="toggle">
+            <input type="checkbox" @bind="ShowTables" /> Show chart data as tables
+        </label>
+        <button class="refresh" @onclick="LoadAsync" disabled="@Loading">@(Loading ? "Loading…" : "Refresh")</button>
+        @if (Snapshot is not null)
+        {
+            <span class="muted">Loaded @Snapshot.LoadedAt.ToString("MMM d, h:mm tt")</span>
+        }
+    </header>
+
+    @if (Error is not null)
+    {
+        <div class="notice notice--error">
+            <strong>Could not load traffic data.</strong> @Error
+            <div class="muted">Most often this means your Azure login expired. Run <code>az login --tenant @Options.Value.TenantId</code>, then Refresh.</div>
+        </div>
+    }
+
+    @if (Snapshot is null)
+    {
+        @if (!Loading && Error is null)
+        {
+            <p class="muted">Click Refresh to load the last 90 days.</p>
+        }
+    }
+    else
+    {
+        <section class="tiles">
+            <div class="tile">
+                <div class="tile__value">@Snapshot.ReaderTotals.VisitorsFor(Days).ToString("N0")</div>
+                <div class="tile__label">Readers (unique visitors)</div>
+                <div class="tile__hint">Browsers that ran the page script. The most trustworthy count of people.</div>
+            </div>
+            <div class="tile">
+                <div class="tile__value">@Snapshot.ReaderTotals.For(Days).ToString("N0")</div>
+                <div class="tile__label">Reader page views</div>
+            </div>
+            <div class="tile">
+                <div class="tile__value">@BotShare.ToString("0")%</div>
+                <div class="tile__label">Automated share of @(PagesOnly ? "page" : "all") requests</div>
+                <div class="tile__hint">Everything that isn't a browser. "Before tracking" rows are left out.</div>
+            </div>
+            <div class="tile">
+                <div class="tile__value">@InRange.Where(r => r.Verdict.Class == TrafficClass.Scanner).Sum(r => r.Requests).ToString("N0")</div>
+                <div class="tile__label">Scanner probes</div>
+            </div>
+            <div class="tile">
+                <div class="tile__value">@InRange.Sum(r => r.Errors).ToString("N0")</div>
+                <div class="tile__label">Server errors (5xx)</div>
+            </div>
+        </section>
+
+        <StackedBarChart Title="@($"Server requests per day, by who sent them{(PagesOnly ? " (pages only)" : "")}")"
+                         Days="@DayList" Series="@ClassSeries" />
+        @if (ShowTables)
+        {
+            <table class="data">
+                <thead><tr><th>Day</th>@foreach (var s in ClassSeries) { <th class="num">@TrafficClassInfo.Label(s.Class)</th> }</tr></thead>
+                <tbody>
+                    @for (var i = DayList.Count - 1; i >= 0; i--)
+                    {
+                        var row = i;
+                        <tr><td>@DayList[row].ToString("ddd MMM d")</td>@foreach (var s in ClassSeries) { <td class="num">@s.Values[row].ToString("N0")</td> }</tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <BarChart Title="Readers per day (unique visitors)" Days="@DayList" Values="@ReaderValues" Unit="readers" Slot="1"
+                  Detail="@(i => $"{ReaderViews[i]:N0} page views")" />
+        @if (ShowTables)
+        {
+            <table class="data">
+                <thead><tr><th>Day</th><th class="num">Readers</th><th class="num">Page views</th></tr></thead>
+                <tbody>
+                    @for (var i = DayList.Count - 1; i >= 0; i--)
+                    {
+                        <tr><td>@DayList[i].ToString("ddd MMM d")</td><td class="num">@ReaderValues[i].ToString("N0")</td><td class="num">@ReaderViews[i].ToString("N0")</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <section class="grid2">
+            <div>
+                <h2>Top pages (readers)</h2>
+                <table class="data">
+                    <thead><tr><th>Page</th><th class="num">Views</th><th class="num">Readers</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Snapshot.TopPages.Where(p => p.For(Days) > 0).OrderByDescending(p => p.For(Days)).Take(15))
+                        {
+                            <tr><td>@if (p.Key.StartsWith('/')) { <a href="@("https://brainharbor.org" + p.Key)" target="_blank" rel="noopener">@p.Key</a> } else { @p.Key }</td><td class="num">@p.For(Days).ToString("N0")</td><td class="num">@p.VisitorsFor(Days).ToString("N0")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div>
+                <h2>Who the automated traffic is</h2>
+                <table class="data">
+                    <thead><tr><th>Sender</th><th>Type</th><th class="num">Requests</th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Families.Take(20))
+                        {
+                            <tr>
+                                <td>@f.Family</td>
+                                <td><span class="swatch" style="background: var(--series-@TrafficClassInfo.Slot(f.Class))"></span>@TrafficClassInfo.Label(f.Class)</td>
+                                <td class="num">@f.Requests.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div>
+                <h2>What scanners went looking for</h2>
+                <table class="data">
+                    <thead><tr><th>Path probed</th><th class="num">Times</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Snapshot.ProbedPaths.Where(p => p.For(Days) > 0).OrderByDescending(p => p.For(Days)).Take(15))
+                        {
+                            <tr><td><code>@p.Key</code></td><td class="num">@p.For(Days).ToString("N0")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="muted">None of these exist on BrainHarbor; they all got a 404.</p>
+            </div>
+
+            <div>
+                <h2>Where readers are (rough area)</h2>
+                <table class="data">
+                    <thead><tr><th>Area</th><th class="num">Readers</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Snapshot.Places.Where(p => p.VisitorsFor(Days) > 0).OrderByDescending(p => p.VisitorsFor(Days)).Take(15))
+                        {
+                            <tr><td>@p.Key</td><td class="num">@p.VisitorsFor(Days).ToString("N0")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <h2>Readers' browsers</h2>
+                <table class="data">
+                    <thead><tr><th>Browser · OS</th><th class="num">Readers</th></tr></thead>
+                    <tbody>
+                        @foreach (var b in Snapshot.Browsers.Where(b => b.VisitorsFor(Days) > 0).OrderByDescending(b => b.VisitorsFor(Days)).Take(10))
+                        {
+                            <tr><td>@b.Key</td><td class="num">@b.VisitorsFor(Days).ToString("N0")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <details class="about">
+            <summary>How traffic is classified</summary>
+            <ul>
+                @foreach (var c in TrafficClassInfo.All)
+                {
+                    <li><span class="swatch" style="background: var(--series-@TrafficClassInfo.Slot(c))"></span><strong>@TrafficClassInfo.Label(c)</strong> — @TrafficClassInfo.Description(c)</li>
+                }
+                <li><strong>Readers</strong> are counted separately, from page views sent by the browser script. Bots rarely run it, so it is the best count of people. Visitors in Europe or with a UTC clock get no cookie, so each of their page views counts as a new reader.</li>
+            </ul>
+        </details>
+    }
+</div>
+
+@code {
+    private TrafficSnapshot? Snapshot;
+    private bool Loading;
+    private string? Error;
+    private int Days = 30;
+    private bool PagesOnly = true;
+    private bool ShowTables;
+
+    private DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private DateOnly From => Today.AddDays(-(Days - 1));
+    private IReadOnlyList<DateOnly> DayList => Enumerable.Range(0, Days).Select(i => From.AddDays(i)).ToList();
+
+    private IEnumerable<RequestBucket> InRange => Snapshot!.Requests
+        .Where(r => r.Day >= From && (!PagesOnly || r.Kind is "page" or "probe"));
+
+    private IReadOnlyList<StackedBarChart.Serie> ClassSeries
+    {
+        get
+        {
+            var byDayClass = InRange.GroupBy(r => (r.Day, r.Verdict.Class)).ToDictionary(g => g.Key, g => (double)g.Sum(r => r.Requests));
+            return TrafficClassInfo.All
+                .Where(c => byDayClass.Keys.Any(k => k.Class == c))
+                .Select(c => new StackedBarChart.Serie(c, DayList.Select(d => byDayClass.GetValueOrDefault((d, c))).ToList()))
+                .ToList();
+        }
+    }
+
+    private double BotShare
+    {
+        get
+        {
+            var known = InRange.Where(r => r.Verdict.Class != TrafficClass.Unknown).ToList();
+            var total = known.Sum(r => r.Requests);
+            return total == 0 ? 0 : 100.0 * known.Where(r => r.Verdict.Class != TrafficClass.Browser).Sum(r => r.Requests) / total;
+        }
+    }
+
+    private sealed record FamilyRow(string Family, TrafficClass Class, long Requests);
+
+    private IEnumerable<FamilyRow> Families => InRange
+        .Where(r => r.Verdict.Class is not (TrafficClass.Browser or TrafficClass.Unknown))
+        .GroupBy(r => (r.Verdict.Family, r.Verdict.Class))
+        .Select(g => new FamilyRow(g.Key.Family, g.Key.Class, g.Sum(r => r.Requests)))
+        .OrderByDescending(f => f.Requests);
+
+    private IReadOnlyList<double> ReaderValues => DayList
+        .Select(d => (double)(Snapshot!.Readers.FirstOrDefault(r => r.Day == d)?.Visitors ?? 0)).ToList();
+
+    private IReadOnlyList<double> ReaderViews => DayList
+        .Select(d => (double)(Snapshot!.Readers.FirstOrDefault(r => r.Day == d)?.PageViews ?? 0)).ToList();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        Loading = true;
+        Error = null;
+        StateHasChanged();
+        try
+        {
+            Snapshot = await Traffic.LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            Error = exception.GetBaseException().Message.Split('\n')[0];
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+}

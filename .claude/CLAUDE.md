@@ -167,6 +167,7 @@ In `.claude/scripts/` (see `scripts/README.md`); prefer these over re-typing:
 | `new-pr` | Branch (if on `main`), commit, push, open a PR via `gh` |
 | `load-env` | Load `.env` into the current shell |
 | `get-secret` | Read one value from `.env` without printing the file |
+| `traffic` | Local traffic dashboard (`tools/BrainHarbor.Traffic`, Blazor Server, http://localhost:5086): readers vs search engines vs AI crawlers vs scanners, from App Insights via your `az login` |
 
 ## Hooks
 
