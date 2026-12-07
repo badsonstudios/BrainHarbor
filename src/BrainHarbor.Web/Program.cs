@@ -199,6 +199,10 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// WI-586: user agent + the path as asked for, on the request telemetry —
+// before the 404 re-execute below rewrites the path to /status/404.
+app.UseMiddleware<RequestTagsMiddleware>();
+
 // Friendly 404/error pages (WI-103) — the helpline band must be present even
 // on dead links, in every environment. Scoped to non-API requests: re-executing
 // an API 401 into the HTML status page returns markup to a machine client (and
