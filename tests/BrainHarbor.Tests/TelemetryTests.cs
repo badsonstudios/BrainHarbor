@@ -51,6 +51,24 @@ public class TelemetryTests
         Assert.DoesNotContain("40.75", everything, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// ILogger output is exported to Application Insights, against a 0.15 GB/day
+    /// cap. On day one Npgsql's per-command Information logs were 60% of
+    /// ingestion and on course to hit the cap every afternoon (WI-585), and
+    /// HttpClient's Information logs carry the ClinicalTrials.gov URL (WI-584).
+    /// </summary>
+    [Theory]
+    [InlineData("Npgsql")]
+    [InlineData("System.Net.Http.HttpClient")]
+    [InlineData("Microsoft.AspNetCore")]
+    public void NoisyOrUrlBearingLoggersStayAtWarning(string category)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var level = json.RootElement.GetProperty("Logging").GetProperty("LogLevel").GetProperty(category).GetString();
+        Assert.Equal("Warning", level);
+    }
+
     [Theory]
     [InlineData("/", true)]
     [InlineData("/trials", true)]
