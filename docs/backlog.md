@@ -570,6 +570,16 @@ Phases P2a–P3 (static hub, stories) are deliberately not itemized yet — run
   Pages/Shared/_Layout.cshtml, Content/pages/privacy.md, TelemetryTests.cs,
   TelemetryBrowserTests.cs.
 
+- [x] **WI-585 Keep SQL command logs out of Application Insights** (2026-12-07)
+  Day-one ingestion was 84.5 MB in 13 hours — on course for ~156 MB/day
+  against the 150 MB cap, so every afternoon's visitor data would have been
+  dropped. 60% was `Npgsql.Command` Information logs (33,739 rows: one per SQL
+  command). `Npgsql` raised to Warning; projected ~60 MB/day (~1.9 GB/month,
+  inside the free 5 GB). `NoisyOrUrlBearingLoggersStayAtWarning` pins Npgsql,
+  HttpClient and AspNetCore at Warning (break-tested). The WI-584 estimate
+  (0.4–1.1 GB/month) counted requests and forgot logs — the cap is what made
+  that a non-event rather than a bill.
+
 - [x] **WI-440 Make the site work on a phone, starting with the home page**
   (done 2026-08-23 — Dan: "it looks pretty good on mobile for the most part,
   but the home page needs the little hamburger menu instead of all the links at
