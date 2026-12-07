@@ -158,6 +158,77 @@ public class TelemetryHostTests : IClassFixture<TelemetryHostTests.Sites>
     }
 
     /// <summary>
+    /// WI-586. The dashboard tells readers from bots and scanners by user agent
+    /// and by the path a client asked for. A 404 is re-executed into
+    /// /status/404, so the original path has to be captured before that, and
+    /// it must be the PATH only — never the query.
+    /// </summary>
+    [Fact]
+    public async Task RequestTelemetryCarriesTheUserAgentAndThePathAsAsked()
+    {
+        var stopped = new System.Collections.Concurrent.ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Microsoft.AspNetCore",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Enqueue,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var client = _configured.CreateClient();
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1)");
+        var response = await client.GetAsync("/wp-login.php?zip=10001");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+
+        var request = await StoppedAsync(stopped, a => (a.GetTagItem(RequestTagsMiddleware.PathTag) as string) == "/wp-login.php");
+        Assert.Equal("Mozilla/5.0 (compatible; Googlebot/2.1)", request.GetTagItem(RequestTagsMiddleware.UserAgentTag));
+        Assert.DoesNotContain(stopped, a => (a.GetTagItem(RequestTagsMiddleware.PathTag) as string)?.Contains("10001") == true);
+    }
+
+    /// <summary>
+    /// The request Activity stops a moment AFTER the in-memory client has its
+    /// response, so wait for it rather than racing it.
+    /// </summary>
+    private static async Task<Activity> StoppedAsync(
+        System.Collections.Concurrent.ConcurrentQueue<Activity> stopped, Func<Activity, bool> match)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            var found = stopped.Where(match).ToList();
+            if (found.Count > 0)
+            {
+                return Assert.Single(found);
+            }
+
+            await Task.Delay(25);
+        }
+
+        throw new Xunit.Sdk.XunitException("The request Activity never stopped with the expected tags.");
+    }
+
+    [Fact]
+    public async Task AnOverlongUserAgentIsCapped()
+    {
+        var stopped = new System.Collections.Concurrent.ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Microsoft.AspNetCore",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Enqueue,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var client = _configured.CreateClient();
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "probe/" + new string('x', 2000));
+        await client.GetAsync("/get-help-now");
+
+        var request = await StoppedAsync(stopped, a => (a.GetTagItem(RequestTagsMiddleware.PathTag) as string) == "/get-help-now"
+            && (a.GetTagItem(RequestTagsMiddleware.UserAgentTag) as string)?.StartsWith("probe/") == true);
+        Assert.Equal(RequestTagsMiddleware.MaxUserAgentLength, ((string)request.GetTagItem(RequestTagsMiddleware.UserAgentTag)!).Length);
+    }
+
+    /// <summary>
     /// The scrubber only protects the ZIP if it sees each span BEFORE the Azure
     /// exporter does. Processors run in registration order, so this reads the
     /// built pipeline and checks the order rather than trusting the comment in
