@@ -18,7 +18,7 @@ var app = builder.Build();
 if (args.Contains("--check"))
 {
     var snapshot = await app.Services.GetRequiredService<TrafficService>().LoadAsync();
-    var last30 = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30));
+    var last30 = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-29);
     Console.WriteLine($"Readers (30d): {snapshot.ReaderTotals.VisitorsFor(30)} visitors, {snapshot.ReaderTotals.For(30)} page views");
     foreach (var group in snapshot.Requests.Where(r => r.Day >= last30).GroupBy(r => r.Verdict.Class).OrderBy(g => g.Key))
     {

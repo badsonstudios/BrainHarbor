@@ -10,13 +10,19 @@ public static class TrafficQueries
 {
     public const int Days = 90;
 
+    /// <summary>
+    /// Ranges are whole UTC days ending today, matching the charts: "last 7
+    /// days" = today and the 6 days before it, not the last 168 hours.
+    /// </summary>
+    private static string Since(int days) => $"startofday(now()) - {days - 1}d";
+
     /// <summary>Requests with their user agent and the path as asked (WI-586 tags).</summary>
     private static string RequestBase => $$"""
         let probe = @"{{RequestPaths.ProbePattern}}";
         let asset = @"{{RequestPaths.AssetPattern}}";
         let reqs = AppRequests
-            | where TimeGenerated > ago({{Days}}d)
-            | extend tagged = bag_has_key(Properties, "bh.user_agent")
+            | where TimeGenerated >= {{Since(Days)}}
+            | extend tagged = bag_has_key(Properties, "bh.path")   // always set by WI-586; an EMPTY user agent may be dropped by the exporter
             | extend ua = tostring(Properties["bh.user_agent"]), p = tostring(Properties["bh.path"])
             | extend p = iff(isempty(p), tostring(parse_url(Url).Path), p)
             | extend pathKind = case(p matches regex probe, "probe",
@@ -31,23 +37,24 @@ public static class TrafficQueries
             by day = startofday(TimeGenerated), ua, tagged, pathKind
         """;
 
-    public static string ProbedPaths => RequestBase + """
+    public static string ProbedPaths => RequestBase + $$"""
         reqs
         | where pathKind == "probe"
-        | summarize d7 = countif(TimeGenerated > ago(7d)), d30 = countif(TimeGenerated > ago(30d)), d90 = count() by p
-        | top 40 by d90 desc
+        | summarize d7 = countif(TimeGenerated >= {{Since(7)}}), d30 = countif(TimeGenerated >= {{Since(30)}}), d90 = count() by p
         """;
 
     /// <summary>
     /// Some crawlers run JavaScript and so send page views too (bingbot,
     /// Applebot, HeadlessChrome all showed up on day one). Those that name
-    /// themselves are dropped from every "reader" figure.
+    /// themselves are dropped from every "reader" figure. A SUBSTRING match:
+    /// `has_any` matches whole terms only and let "bingbot 2.0" and
+    /// "HeadlessChrome 149.0" through on day one.
     /// </summary>
-    private const string NotABot = """| where not(ClientBrowser has_any ("bot", "Headless", "crawler", "spider", "Applebot", "Lighthouse", "PhantomJS"))""";
+    private const string NotABot = """| where not(ClientBrowser matches regex @"(?i)bot|headless|crawler|spider|lighthouse|phantomjs")""";
 
     public static string ReaderDays => $$"""
         AppPageViews
-        | where TimeGenerated > ago({{Days}}d)
+        | where TimeGenerated >= {{Since(Days)}}
         {{NotABot}}
         | summarize pageViews = count(), visitors = dcount(UserId) by day = startofday(TimeGenerated)
         """;
@@ -55,28 +62,28 @@ public static class TrafficQueries
     /// <summary>Unique visitors cannot be summed from daily counts, so each range is counted directly.</summary>
     public static string ReaderTotals => $$"""
         AppPageViews
-        | where TimeGenerated > ago({{Days}}d)
+        | where TimeGenerated >= {{Since(Days)}}
         {{NotABot}}
-        | summarize d7 = countif(TimeGenerated > ago(7d)), d30 = countif(TimeGenerated > ago(30d)), d90 = count(),
-                    v7 = dcountif(UserId, TimeGenerated > ago(7d)), v30 = dcountif(UserId, TimeGenerated > ago(30d)), v90 = dcount(UserId)
+        | summarize d7 = countif(TimeGenerated >= {{Since(7)}}), d30 = countif(TimeGenerated >= {{Since(30)}}), d90 = count(),
+                    v7 = dcountif(UserId, TimeGenerated >= {{Since(7)}}), v30 = dcountif(UserId, TimeGenerated >= {{Since(30)}}), v90 = dcount(UserId)
         | extend key = "all"
         """;
 
     private static string ReadersBy(string keyExpression, int top) => $$"""
         AppPageViews
-        | where TimeGenerated > ago({{Days}}d)
+        | where TimeGenerated >= {{Since(Days)}}
         {{NotABot}}
         | extend key = {{keyExpression}}
-        | summarize d7 = countif(TimeGenerated > ago(7d)), d30 = countif(TimeGenerated > ago(30d)), d90 = count(),
-                    v7 = dcountif(UserId, TimeGenerated > ago(7d)), v30 = dcountif(UserId, TimeGenerated > ago(30d)), v90 = dcount(UserId)
+        | summarize d7 = countif(TimeGenerated >= {{Since(7)}}), d30 = countif(TimeGenerated >= {{Since(30)}}), d90 = count(),
+                    v7 = dcountif(UserId, TimeGenerated >= {{Since(7)}}), v30 = dcountif(UserId, TimeGenerated >= {{Since(30)}}), v90 = dcount(UserId)
             by key
-        | top {{top}} by d90 desc
+        | top {{top}} by d90 desc   // generous: the page picks the top N for the chosen range
         """;
 
-    public static string TopPages => ReadersBy("Name", 40);
+    public static string TopPages => ReadersBy("Name", 2000);
 
     public static string Places => ReadersBy(
-        """iff(isempty(ClientCity), ClientCountryOrRegion, strcat(ClientCity, ", ", ClientStateOrProvince, ", ", ClientCountryOrRegion))""", 30);
+        """strcat(iff(isempty(ClientCity), "", strcat(ClientCity, ", ")), iff(isempty(ClientStateOrProvince), "", strcat(ClientStateOrProvince, ", ")), ClientCountryOrRegion)""", 2000);
 
-    public static string Browsers => ReadersBy("""strcat(ClientBrowser, " · ", ClientOS)""", 20);
+    public static string Browsers => ReadersBy("""strcat(ClientBrowser, " · ", ClientOS)""", 2000);
 }

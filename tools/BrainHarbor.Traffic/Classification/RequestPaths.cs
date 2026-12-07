@@ -16,7 +16,9 @@ public static class RequestPaths
     /// a probe (PHP Composer's folder).
     /// </summary>
     public const string ProbePattern =
-        @"(?i)(\.php|\.asp|\.aspx|\.jsp|\.cgi|\.env|\.git|\.svn|\.ds_store|\.htaccess|\.aws|\.ssh|\.sql|\.bak|\.old|\.zip|\.tar|\.gz|\.ini|\.yml|\.yaml"
+        // Extensions only at the end of a segment (a fingerprinted asset like
+        // site.gz4k1x.css must not count); dotfiles at the start of a segment.
+        @"(?i)(\.(php|asp|aspx|jsp|cgi|sql|bak|old|zip|tar|gz|ini|yml|yaml)($|/)|/\.(env|git|svn|ds_store|htaccess|aws|ssh)"
         + @"|wp-|wordpress|phpmyadmin|xmlrpc|/cgi-bin|^/vendor/|/actuator|/admin\.|/administrator|/boaform|/hnap1|/owa/|/autodiscover"
         + @"|/solr|/telescope|/debug|/console|/server-status|/manager/html|/jenkins|/geoserver|/remote/login|/sdk|/ecp/|/druid|/v2/_catalog|/containers/json)";
 

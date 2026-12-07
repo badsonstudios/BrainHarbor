@@ -34,6 +34,14 @@ public class ClassificationTests
     [InlineData("Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)", TrafficClass.OtherBot)]
     [InlineData("facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", TrafficClass.OtherBot)]
     [InlineData("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36", TrafficClass.OtherBot)]
+    // Real readers inside apps and on unusual phones (/review round 1).
+    [InlineData("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/490.0.0.44.107;FBBV/662466390;FBDV/iPhone15,3;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBCR/;FBID/phone;FBLC/en_US;FBOP/80] Safari/604.1", TrafficClass.Browser)]
+    [InlineData("Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36 Instagram 357.0.0.25.101 Android", TrafficClass.Browser)]
+    [InlineData("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari/604.1 [Pinterest/iOS]", TrafficClass.Browser)]
+    [InlineData("Mozilla/5.0 (Linux; Android 10; HD1913) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.39 Mobile Safari/537.36 EdgA/131.0.2903.87", TrafficClass.Browser)]
+    [InlineData("Mozilla/5.0 (Linux; Android 9; CUBOT X20 PRO) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36", TrafficClass.Browser)]
+    [InlineData("Mozilla/5.0 (Linux; Android 13; SM-A536B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (Ecosia android@131.0.6778.39)", TrafficClass.Browser)]
+    [InlineData("Mozilla/5.0 (compatible; Pinterestbot/1.0; +http://www.pinterest.com/bot.html)", TrafficClass.OtherBot)]
     [InlineData("", TrafficClass.OtherBot)]
     [InlineData("SomethingWeird", TrafficClass.OtherBot)]
     public void UserAgentsLandInTheRightClass(string userAgent, TrafficClass expected) =>
@@ -51,6 +59,11 @@ public class ClassificationTests
     [InlineData("/actuator/health")]
     [InlineData("/phpmyadmin/")]
     [InlineData("/admin.php")]
+    [InlineData("/.env.swp")]
+    [InlineData("/.env.backup")]
+    [InlineData("/.git-credentials")]
+    [InlineData("/index.php/admin")]
+    [InlineData("/backup.sql")]
     public void ScannerPathsAreProbes(string path) =>
         Assert.Matches(new Regex(RequestPaths.ProbePattern), path);
 
@@ -72,6 +85,9 @@ public class ClassificationTests
     [InlineData("/get-help-now")]
     [InlineData("/status/404")]
     [InlineData("/feed.xml")]
+    [InlineData("/css/site.gz4k1x.css")]      // fingerprinted asset whose hash starts like an extension
+    [InlineData("/js/app.bak9z2.js")]
+    [InlineData("/.well-known/security.txt")]
     public void OurOwnPathsAreNotProbes(string path) =>
         Assert.DoesNotMatch(new Regex(RequestPaths.ProbePattern), path);
 
@@ -128,5 +144,26 @@ public class ClassificationTests
 
         Assert.Equal(slots.Count, slots.Distinct().Count());
         Assert.All(slots, s => Assert.InRange(s, 1, 7));
+    }
+
+    /// <summary>Five ticks, whole and distinct, at every scale the site will see.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(7)]
+    [InlineData(13)]
+    [InlineData(39)]
+    [InlineData(153)]
+    [InlineData(20616)]
+    public void AxisTicksAreWholeDistinctAndCoverTheData(double max)
+    {
+        var top = BrainHarbor.Traffic.Components.Charts.StackedBarChart.NiceMax(max);
+        var ticks = Enumerable.Range(0, 5).Select(k => top * k / 4).ToList();
+
+        Assert.True(top >= max);
+        Assert.All(ticks, t => Assert.Equal(Math.Round(t), t));
+        Assert.Equal(5, ticks.Select(BrainHarbor.Traffic.Components.Charts.StackedBarChart.Compact).Distinct().Count());
     }
 }

@@ -591,6 +591,27 @@ Phases P2a–P3 (static hub, stories) are deliberately not itemized yet — run
   change. Tests wait for the Activity to stop (it stops after the in-memory
   client has its response — a race the first version lost); break-tested.
 
+- [x] **WI-587 Local traffic dashboard** (2026-12-07 — Dan: "some sort of local
+  website that runs and monitors my traffic ... differentiate between users,
+  bots, scans". His picks: Blazor Server, in this repo, on demand, 90 days.)
+  `tools/BrainHarbor.Traffic` — never deployed; reads Log Analytics
+  (`log-brainharbor-prod-eus2`) with `AzureCliCredential` pinned to the tenant.
+  Launch: `.claude/scripts/traffic.sh`. Seven KQL queries, all aggregated
+  server-side (90 days = a few thousand rows). Request classes, in fixed
+  colour order: Browsers, Search engines, AI crawlers, Monitors, Other
+  bots/scripts, Vulnerability scanners, Unknown (pre-WI-586). A probe PATH
+  wins over any user agent. **Readers** are counted separately from JS page
+  views, minus self-identified JS-running bots (bingbot, Applebot,
+  HeadlessChrome all sent page views on day one). Charts are plain SVG
+  (dataviz skill: palette slots 1-7 validated light + dark; light slots 3/4/5
+  under 3:1, so a "show as tables" toggle is the relief). **Real data caught
+  a false positive:** the App Insights SDK at `/js/vendor/` matched the probe
+  rule `/vendor/` — now `^/vendor/`, pinned by `OurOwnPathsAreNotProbes`.
+  `tests/BrainHarbor.Traffic.Tests` is its own project (the site and the tool
+  both have a top-level `Program`). Known limit: a crawler that runs JS and
+  calls itself plain Chrome counts as a reader — day one showed 21 one-page
+  "readers" on Chrome 158/Linux from one city, which looks like exactly that.
+
 - [x] **WI-440 Make the site work on a phone, starting with the home page**
   (done 2026-08-23 — Dan: "it looks pretty good on mobile for the most part,
   but the home page needs the little hamburger menu instead of all the links at

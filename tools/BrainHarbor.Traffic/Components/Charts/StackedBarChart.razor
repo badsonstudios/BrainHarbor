@@ -32,14 +32,17 @@
                 var s = segments[j];
                 var h = s.Values[i] / Max * PlotHeight;
                 var isTop = j == segments.Count - 1;
-                var drawn = j == 0 ? h : Math.Max(h - 2, 0.5);   // 2px surface gap between stacked fills
+                // Each segment spans [bottom - h, bottom]; above the first, its lowest
+                // 2px are left as surface so it reads apart from the one below.
+                var gap = j == 0 ? 0 : Math.Min(2, h - 0.5);
+                var drawn = Math.Max(h - gap, 0.5);
                 if (isTop)
                 {
-                    <path d="@TopRounded(x, bottom - drawn, BarWidth, drawn)" style="fill: var(--series-@TrafficClassInfo.Slot(s.Class))" />
+                    <path d="@TopRounded(x, bottom - h, BarWidth, drawn)" style="fill: var(--series-@TrafficClassInfo.Slot(s.Class))" />
                 }
                 else
                 {
-                    <rect x="@F(x)" y="@F(bottom - drawn)" width="@F(BarWidth)" height="@F(drawn)" style="fill: var(--series-@TrafficClassInfo.Slot(s.Class))" />
+                    <rect x="@F(x)" y="@F(bottom - h)" width="@F(BarWidth)" height="@F(drawn)" style="fill: var(--series-@TrafficClassInfo.Slot(s.Class))" />
                 }
                 bottom -= h;
             }
@@ -82,15 +85,16 @@
         return $"{Days[i]:ddd MMM d} — {Series.Sum(s => s.Values[i]):N0} total\n" + string.Join("\n", lines);
     }
 
+    /// <summary>
+    /// Axis top = 4 × a "nice" step (1, 2, 5 × 10^k, at least 1), so the five
+    /// ticks are whole, distinct numbers even when traffic is tiny.
+    /// </summary>
     internal static double NiceMax(double v)
     {
-        if (v <= 0) return 1;
-        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(v)));
-        foreach (var m in new[] { 1, 2, 2.5, 5, 10 })
-        {
-            if (v <= m * magnitude) return m * magnitude;
-        }
-        return 10 * magnitude;
+        var raw = Math.Max(v, 1) / 4;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var step = new[] { 1, 2, 5, 10 }.Select(m => m * magnitude).First(m => m >= raw);
+        return Math.Max(step, 1) * 4;
     }
 
     internal static string Compact(double v) => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}";

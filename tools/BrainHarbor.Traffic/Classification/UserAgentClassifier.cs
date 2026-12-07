@@ -41,7 +41,7 @@ public static class UserAgentClassifier
         R(@"Baiduspider", TrafficClass.SearchEngine, "Baidu"),
         R(@"Applebot", TrafficClass.SearchEngine, "Apple"),
         R(@"Slurp", TrafficClass.SearchEngine, "Yahoo"),
-        R(@"SeznamBot|Qwantify|Qwantbot|PetalBot|Sogou|Yeti|MojeekBot|Ecosia", TrafficClass.SearchEngine, "Other search"),
+        R(@"SeznamBot|Qwantify|Qwantbot|PetalBot|Sogou web spider|Yeti/|MojeekBot", TrafficClass.SearchEngine, "Other search"),
 
         // Monitors, health checks, our own deploy smoke check.
         R(@"AlwaysOn", TrafficClass.Monitor, "Azure Always On"),
@@ -54,7 +54,7 @@ public static class UserAgentClassifier
 
         // SEO crawlers, link previewers, archivers.
         R(@"AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|serpstatbot|SeekportBot|rogerbot|Screaming Frog|SiteAuditBot", TrafficClass.OtherBot, "SEO crawler"),
-        R(@"facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|TelegramBot|WhatsApp|SkypeUriPreview|Embedly|redditbot|Pinterest|vkShare|Iframely", TrafficClass.OtherBot, "Link preview"),
+        R(@"facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|TelegramBot|WhatsApp/|SkypeUriPreview|Embedly|redditbot|Pinterestbot|Pinterest/0\.|vkShare|Iframely", TrafficClass.OtherBot, "Link preview"),
         R(@"archive\.org_bot|ia_archiver|Wayback", TrafficClass.OtherBot, "Archiver"),
         R(@"Feedly|Feedbin|Inoreader|NewsBlur|Tiny Tiny RSS|FreshRSS|rss|feed", TrafficClass.OtherBot, "Feed reader"),
         R(@"HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|Lighthouse|Chrome-Lighthouse|PageSpeed", TrafficClass.OtherBot, "Headless browser"),
@@ -63,7 +63,10 @@ public static class UserAgentClassifier
         R(@"^curl/|^Wget|python-requests|python-urllib|Python/|aiohttp|httpx|Go-http-client|okhttp|Java/|Apache-HttpClient|libwww-perl|axios|node-fetch|undici|got \(|Ruby|PHP/|Dart/|reqwest|Scrapy|colly|winhttp|PowerShell|HTTPie|Postman", TrafficClass.OtherBot, "Script / library"),
 
         // Generic catch-alls — keep last among bot rules.
-        R(@"bot\b|bot/|crawler|spider|scraper|scan|fetch|checker|monitor|preview", TrafficClass.OtherBot, "Other bot"),
+        // "bot" only as a whole word or right before / ; ) — so a CUBOT phone
+        // is not a bot. No "monitor"/"preview"/"scan": real browsers' UAs can
+        // carry those words (app names, device models).
+        R(@"\bbot\b|bot/|bot;|bot\)|crawler|spider|scraper|fetcher|checker", TrafficClass.OtherBot, "Other bot"),
 
         // Something that looks like a browser.
         R(@"Mozilla/5\.0 .*(Chrome|Firefox|Safari|Edg|OPR|SamsungBrowser)", TrafficClass.Browser, "Browser"),

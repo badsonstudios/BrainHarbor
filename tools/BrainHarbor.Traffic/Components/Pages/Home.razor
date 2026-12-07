@@ -4,6 +4,7 @@
 @using BrainHarbor.Traffic.Components.Charts
 @using BrainHarbor.Traffic.Data
 @inject TrafficService Traffic
+@inject Microsoft.Extensions.Options.IOptions<TrafficOptions> Options
 
 <PageTitle>BrainHarbor traffic</PageTitle>
 
@@ -33,7 +34,7 @@
     {
         <div class="notice notice--error">
             <strong>Could not load traffic data.</strong> @Error
-            <div class="muted">Most often this means your Azure login expired. Run <code>az login --tenant d093e636-36b2-4ef1-81f2-bbea026bf10b</code>, then Refresh.</div>
+            <div class="muted">Most often this means your Azure login expired. Run <code>az login --tenant @Options.Value.TenantId</code>, then Refresh.</div>
         </div>
     }
 
@@ -110,7 +111,7 @@
                     <tbody>
                         @foreach (var p in Snapshot.TopPages.Where(p => p.For(Days) > 0).OrderByDescending(p => p.For(Days)).Take(15))
                         {
-                            <tr><td><a href="https://brainharbor.org@(p.Key)" target="_blank" rel="noopener">@p.Key</a></td><td class="num">@p.For(Days).ToString("N0")</td><td class="num">@p.VisitorsFor(Days).ToString("N0")</td></tr>
+                            <tr><td>@if (p.Key.StartsWith('/')) { <a href="@("https://brainharbor.org" + p.Key)" target="_blank" rel="noopener">@p.Key</a> } else { @p.Key }</td><td class="num">@p.For(Days).ToString("N0")</td><td class="num">@p.VisitorsFor(Days).ToString("N0")</td></tr>
                         }
                     </tbody>
                 </table>
@@ -178,7 +179,7 @@
                 {
                     <li><span class="swatch" style="background: var(--series-@TrafficClassInfo.Slot(c))"></span><strong>@TrafficClassInfo.Label(c)</strong> — @TrafficClassInfo.Description(c)</li>
                 }
-                <li><strong>Readers</strong> are counted separately, from page views sent by the browser script. Bots rarely run it, so it is the best count of people. Visitors in Europe or with a UTC clock get no cookie, so each of their visits counts as a new reader.</li>
+                <li><strong>Readers</strong> are counted separately, from page views sent by the browser script. Bots rarely run it, so it is the best count of people. Visitors in Europe or with a UTC clock get no cookie, so each of their page views counts as a new reader.</li>
             </ul>
         </details>
     }
