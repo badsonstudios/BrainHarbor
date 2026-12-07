@@ -520,6 +520,56 @@ Phases P2a–P3 (static hub, stories) are deliberately not itemized yet — run
   Refs: Analytics/, Database/Scripts/0008_page_views.sql,
   Pages/Admin/Health.cshtml, Content/pages/privacy.md.
 
+- [x] **WI-584 Application Insights for traffic and unique visitors** (2026-12-06 —
+  Dan: "I really just want to know the traffic and unique visitors. I don't
+  really want to track each one necessarily or any of their data.")
+  **This reverses part of WI-441, on purpose and with Dan's eyes open.** Told
+  him first: unique visitors needs a persistent identifier (the `ai_user`
+  cookie), so `/privacy`'s "we cannot tell a new reader from a returning one"
+  had to go. He approved the rewritten page wording before any code.
+  **Cost:** workspace-based App Insights bills ingestion through Log
+  Analytics — first 5 GB/month free per billing account, then $2.76/GB (East US
+  2 retail, checked 2026-12-06). Expected ~0.4–1.1 GB/month. **Daily cap 0.15
+  GB** on both the workspace and the component (31 × 0.15 = 4.65 GB) makes the
+  worst case a gap in the numbers, never a bill.
+  **What keeps /privacy true** (each one has a test, and each test was proven to
+  go red with its guard removed):
+  - Server: `QueryStringScrubber` drops `url.query` and cuts `?`/`#` off
+    `url.full`/`http.url`/`http.target` — the `/trials` ZIP AND the outgoing
+    ClinicalTrials.gov `filter.geo` URL. Registered before `UseAzureMonitor`;
+    `TheScrubberRunsBeforeTheExporter` reads the built processor chain.
+  - Browser (`telemetry.js`): strips query/fragment from `uri`/`url`/`target`,
+    the `ai.operation.name` tag AND `ext.trace.name` (the SDK keeps the hash
+    there — found by the payload test, not by reading docs); drops `refUri`
+    entirely (not on /privacy's list); ajax/fetch capture off.
+  - The SDK is self-hosted and the CfgSync plugin's default fetch of
+    `js.monitor.azure.com/.../ai.config.1.cfg.json` is turned off: the only
+    request leaving a page is telemetry to our own resource.
+  - Europe/* time zone → `disableCookiesUsage` + `isStorageUseDisabled`
+    (ePrivacy). Visits still count; they just are not recognized as returning.
+  - Live Metrics off; offline storage off; IP masking left at its default.
+  - Not on `/admin` or `/dev`.
+  **`/review` round 1: 1 blocker, 4 should-fix, all taken.** Blocker: `/search`
+  titles the page "Search: <query>" and the SDK names page views after
+  `document.title` — the reader's own words (ZIP included) went to Microsoft.
+  Page-view name is now the path, forced in the initializer too. Should-fix:
+  browser exception capture OFF (inline-script stack frames on `/trials?zip=`
+  name the URL); EU check widened to Canary/Madeira/Azores/Ceuta/Cyprus/
+  Iceland/Faroe/Svalbard + UTC/Etc/* (unknown → no cookies);
+  `System.Net.Http.HttpClient` logs raised to Warning (they log the CT.gov URL
+  and are exported; masking was only a .NET default); host tests moved to one
+  shared fixture (per-test factories crashed by run order). Also taken:
+  `enableSessionStorageBuffer:false` — break-test showed it is what keeps the
+  Europe/* path storage-free too, not `isStorageUseDisabled`;
+  `loggingLevelTelemetry:0`; exporter identified by assembly in the order test.
+  **Test-only knob:** `Telemetry:ServerSide=false`. The Playwright factory runs
+  two hosts in one process and two Azure Monitor tracer providers throw on the
+  same Activity (`'microsoft.sample_rate'` duplicate key) — a dead response,
+  not a test flake. Production runs one host.
+  Refs: Telemetry/, wwwroot/js/telemetry.js, wwwroot/js/vendor/,
+  Pages/Shared/_Layout.cshtml, Content/pages/privacy.md, TelemetryTests.cs,
+  TelemetryBrowserTests.cs.
+
 - [x] **WI-440 Make the site work on a phone, starting with the home page**
   (done 2026-08-23 — Dan: "it looks pretty good on mobile for the most part,
   but the home page needs the little hamburger menu instead of all the links at
