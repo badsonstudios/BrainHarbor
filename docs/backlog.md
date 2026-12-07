@@ -580,6 +580,17 @@ Phases P2a–P3 (static hub, stories) are deliberately not itemized yet — run
   (0.4–1.1 GB/month) counted requests and forgot logs — the cap is what made
   that a non-event rather than a bill.
 
+- [x] **WI-586 User agent and the path as asked, on request telemetry**
+  (2026-12-07 — for the WI-587 dashboard: "differentiate between users, bots,
+  scans"). Server request telemetry had no user agent and IP is masked, and a
+  404 is re-executed into `/status/404`, so every scanner probe recorded as
+  the same route. `RequestTagsMiddleware` (before the re-execute) tags the
+  request Activity with `bh.user_agent` (capped at 400 chars) and `bh.path`
+  (`Request.Path` — never the query). Both land in `AppRequests.Properties`.
+  /privacy already discloses "what kind of browser you use"; no wording
+  change. Tests wait for the Activity to stop (it stops after the in-memory
+  client has its response — a race the first version lost); break-tested.
+
 - [x] **WI-440 Make the site work on a phone, starting with the home page**
   (done 2026-08-23 — Dan: "it looks pretty good on mobile for the most part,
   but the home page needs the little hamburger menu instead of all the links at
