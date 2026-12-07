@@ -11,6 +11,7 @@ this folder). Pass an explicit path as the last argument to override.
 | `new-pr` | Branch (if on base), commit staged changes, push, open a PR with `gh` | `./new-pr.sh -t "WI-204: PubMed fetcher" -a` |
 | `load-env` | Load `.env` vars into the **current** shell (must be sourced/dot-sourced) | `. ./load-env.ps1` |
 | `get-secret` | Print a single value from `.env` (without dumping the whole file) | `./get-secret.sh NCBI_API_KEY` |
+| `traffic` | Open the local traffic dashboard (readers vs bots vs scanners, from App Insights) at http://localhost:5086 | `./traffic.sh` |
 
 *(ClaudeMon's `bump-version`/`publish-release` were not carried over — BrainHarbor
 has no installer or GitHub releases. Deploys happen via GitHub Actions from M4.)*

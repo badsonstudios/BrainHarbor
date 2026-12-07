@@ -1,0 +1,54 @@
+@* Single-series daily bars. One series, so no legend box: the title names it. *@
+
+<figure class="chart">
+    <figcaption class="chart__title">@Title</figcaption>
+    <svg viewBox="0 0 @Width @Height" role="img" aria-label="@Title" class="chart__svg chart__svg--short">
+        @foreach (var tick in Ticks)
+        {
+            var y = Y(tick);
+            <line x1="@Left" x2="@(Width - Right)" y1="@F(y)" y2="@F(y)" class="grid" />
+            @AxisText(Left - 6, F(y + 4), "end", (StackedBarChart.Compact(tick)).ToString())
+        }
+        @for (var i = 0; i < Days.Count; i++)
+        {
+            var x = Left + i * Step + Gap / 2;
+            var h = Values[i] / Max * PlotHeight;
+            if (h > 0)
+            {
+                var r = Math.Min(4, Math.Min(BarWidth / 2, h));
+                var y = Top + PlotHeight - h;
+                <path d="@($"M{F(x)},{F(y + h)} V{F(y + r)} Q{F(x)},{F(y)} {F(x + r)},{F(y)} H{F(x + BarWidth - r)} Q{F(x + BarWidth)},{F(y)} {F(x + BarWidth)},{F(y + r)} V{F(y + h)} Z")"
+                      style="fill: var(--series-@Slot)" />
+            }
+            <rect class="hit" x="@F(Left + i * Step)" y="@Top" width="@F(Step)" height="@PlotHeight">
+                <title>@($"{Days[i]:ddd MMM d} — {Values[i]:N0} {Unit}" + (Detail is null ? "" : "\n" + Detail(i)))</title>
+            </rect>
+            if (i % LabelEvery == 0 || i == Days.Count - 1)
+            {
+                @AxisText(F(x + BarWidth / 2), Top + PlotHeight + 16, "middle", (Days[i].ToString("MMM d")).ToString())
+            }
+        }
+        <line x1="@Left" x2="@(Width - Right)" y1="@(Top + PlotHeight)" y2="@(Top + PlotHeight)" class="baseline" />
+    </svg>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<DateOnly> Days { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter] public string Unit { get; set; } = "";
+    [Parameter] public int Slot { get; set; } = 1;
+    [Parameter] public Func<int, string>? Detail { get; set; }
+
+    private const int Width = 960, Height = 200, Left = 48, Right = 8, Top = 8, PlotHeight = 156;
+    private double Step => (Width - Left - Right) / (double)Math.Max(Days.Count, 1);
+    private double Gap => Math.Min(Step * 0.3, 6);
+    private double BarWidth => Math.Max(Step - Gap, 1);
+    private int LabelEvery => Days.Count <= 10 ? 1 : Days.Count <= 31 ? 5 : 14;
+    private double Max => StackedBarChart.NiceMax(Values.Count == 0 ? 0 : Values.Max());
+    private IEnumerable<double> Ticks => Enumerable.Range(0, 5).Select(k => Max * k / 4);
+    private double Y(double v) => Top + PlotHeight - v / Max * PlotHeight;
+    private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private static MarkupString AxisText(object x, object y, string anchor, string content) =>
+        new($"<text x=\"{x}\" y=\"{y}\" class=\"axis-label\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+}
